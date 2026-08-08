@@ -1,0 +1,59 @@
+plugins {
+    id 'application'
+    // Builds a single runnable "fat" jar (bundles PDFBox). Maintained fork of the shadow plugin.
+    id 'com.gradleup.shadow' version '8.3.5'
+}
+
+group = 'com.pdfeditor'
+version = '1.0.0'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+// Explicitly declare the source root. The pdfeditor package lives at
+// src/com/pdfeditor — the root must be src so that the com.pdfeditor
+// package declaration aligns with the directory structure (IntelliJ-style layout).
+sourceSets {
+    main {
+        java {
+            srcDirs = ['src']
+        }
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'org.apache.pdfbox:pdfbox:2.0.32'
+}
+
+application {
+    mainClass = 'com.pdfeditor.PdfEditorApp'
+}
+
+tasks.named('shadowJar') {
+    archiveBaseName = 'pdf-editor'
+    archiveClassifier = ''
+    archiveVersion = ''
+    // Output JAR to project root directory
+    destinationDirectory = file("$projectDir")
+}
+
+// `gradle build` also produces the runnable fat jar.
+tasks.named('build') {
+    dependsOn 'shadowJar'
+}
+
+// Convenience task: recompile sources and rebuild the fat jar in one step.
+// Usage: gradlew compileAndJar
+tasks.register('compileAndJar') {
+    group = 'build'
+    description = 'Recompiles all sources and rebuilds the fat jar (pdf-editor.jar) in the project root.'
+    dependsOn 'clean', 'shadowJar'
+    tasks.named('shadowJar').get().mustRunAfter('clean')
+}
+
