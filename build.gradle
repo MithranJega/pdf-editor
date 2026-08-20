@@ -1,7 +1,7 @@
 plugins {
     id 'application'
     // Builds a single runnable "fat" jar (bundles PDFBox). Maintained fork of the shadow plugin.
-    id 'com.gradleup.shadow' version '8.3.5'
+    id 'com.github.johnrengelman.shadow' version '7.1.2'
 }
 
 group = 'com.pdfeditor'
@@ -39,8 +39,8 @@ tasks.named('shadowJar') {
     archiveBaseName = 'pdf-editor'
     archiveClassifier = ''
     archiveVersion = ''
-    // Output JAR to project root directory
-    destinationDirectory = file("$projectDir")
+    // Output JAR to E:\Tatkal Ticket\
+    destinationDirectory = file("$projectDir/../..")
 }
 
 // `gradle build` also produces the runnable fat jar.

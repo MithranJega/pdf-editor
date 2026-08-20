@@ -54,6 +54,7 @@ public class EditBox {
      */
     private double originBaselineYpx = Double.NaN;
     private double originLeftPx = Double.NaN;
+    private double originRightPx = Double.NaN;
 
     public EditBox(int pageIndex, Rectangle2D.Double rect) {
         this.pageIndex = pageIndex;
@@ -75,6 +76,7 @@ public class EditBox {
         this.bold = other.bold;
         this.originBaselineYpx = other.originBaselineYpx;
         this.originLeftPx = other.originLeftPx;
+        this.originRightPx = other.originRightPx;
     }
 
     public int getPageIndex() { return pageIndex; }
@@ -112,6 +114,11 @@ public class EditBox {
 
     public double getOriginLeftPx() { return originLeftPx; }
     public void setOriginLeftPx(double v) { this.originLeftPx = v; }
+
+    public double getOriginRightPx() { return originRightPx; }
+    public void setOriginRightPx(double v) { this.originRightPx = v; }
+
+    public double getOriginCenterXpx() { return (originLeftPx + originRightPx) / 2.0; }
 
     /** True when the original baseline/left were captured (detected text, not a blank box). */
     public boolean hasOrigin() { return !Double.isNaN(originBaselineYpx); }

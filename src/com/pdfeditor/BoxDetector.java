@@ -133,12 +133,24 @@ public class BoxDetector {
             // lands in the same place (no baseline approximation on export).
             List<Double> baselines = new ArrayList<>();
             double minLeft = Double.MAX_VALUE;
+            double maxRight = -Double.MAX_VALUE;
             for (TextExtractor.Glyph g : inside) {
                 baselines.add(g.yTopPx + g.heightPx); // getYDirAdj (baseline) in pixels
                 minLeft = Math.min(minLeft, g.xLeftPx);
+                maxRight = Math.max(maxRight, g.xLeftPx + g.widthPx);
             }
             box.setOriginBaselineYpx(median(baselines));
-            box.setOriginLeftPx(minLeft);
+            box.setOriginRightPx(maxRight);
+
+            // Left-align the replacement to the COLUMN's left edge, not the original text's own
+            // left edge. IRCTC left-aligns cell values (e.g. Booking/Current Status) under their
+            // column header, but a short original value (e.g. "RAC/18") is rendered indented, so
+            // anchoring to its own left would keep the edited text indented. Instead we anchor to
+            // the header directly above the value (falling back to the value's own left when no
+            // header is found), so the replacement starts under the header like a real ticket.
+            double colLeft = columnLeftPx(box.getPageIndex(), inside, minLeft, maxRight);
+            box.setOriginLeftPx(Double.isNaN(colLeft) ? minLeft : Math.min(minLeft, colLeft));
+            box.setAlign(EditBox.Align.LEFT);
         }
 
         BufferedImage img = box.getPageIndex() < pageImages.size()
@@ -150,6 +162,50 @@ public class BoxDetector {
                 box.setTextColor(sampleTextColor(img, box.getRect(), bg));
             }
         }
+    }
+
+    /**
+     * Find the left edge of the column a value sits in, by locating the header text on the line
+     * directly above it that horizontally overlaps the value. Returns the leftmost glyph x of that
+     * header line, or {@code NaN} if no header is found above (e.g. the value is not in a table).
+     */
+    private double columnLeftPx(int page, List<TextExtractor.Glyph> cluster,
+                                double minLeft, double maxRight) {
+        if (cluster.isEmpty()) {
+            return Double.NaN;
+        }
+        double avgH = 0, midY = 0;
+        for (TextExtractor.Glyph g : cluster) {
+            avgH += g.heightPx;
+            midY += g.yTopPx + g.heightPx / 2.0;
+        }
+        avgH /= cluster.size();
+        midY /= cluster.size();
+
+        // Find the closest text line above the value that horizontally overlaps its span (the
+        // column header). Allow a generous vertical gap: a table header row typically sits ~2.5
+        // line-heights above the value row.
+        double nearestAboveY = Double.NaN;
+        for (TextExtractor.Glyph g : glyphs) {
+            if (g.page != page) continue;
+            double gy = g.yTopPx + g.heightPx / 2.0;
+            double above = midY - gy;
+            if (above < avgH * 0.6 || above > avgH * 3.5) continue;      // must be a line above
+            double gRight = g.xLeftPx + g.widthPx;
+            if (gRight <= minLeft || g.xLeftPx >= maxRight) continue;     // must overlap the column
+            if (Double.isNaN(nearestAboveY) || gy > nearestAboveY) {
+                nearestAboveY = gy;                                       // closest line above
+            }
+        }
+        if (Double.isNaN(nearestAboveY)) {
+            return Double.NaN;
+        }
+
+        // Grab the whole header run the value sits under (not just the glyphs that overlap a short
+        // value) so a short value is anchored to the header's true left edge, not its middle.
+        double valueCenterX = (minLeft + maxRight) / 2.0;
+        Rectangle2D.Double header = textRunRect(page, valueCenterX, nearestAboveY);
+        return header == null ? Double.NaN : header.x;
     }
 
     private List<TextExtractor.Glyph> glyphsInside(int page, Rectangle2D.Double r) {

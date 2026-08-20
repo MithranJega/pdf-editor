@@ -123,12 +123,25 @@ public class PdfExporter {
             default: leftAlignPt = leftPt + 1.5; break;
         }
 
-        // Preferred: anchor to the ORIGINAL text's exact baseline & left edge, so the replacement
-        // lands pixel-for-pixel where the original text sat (matches size, height and position).
+        // Preferred: anchor to the ORIGINAL text's exact baseline & edge, so the replacement
+        // lands where the original text sat (matches size, height and position).
         if (b.hasOrigin()) {
             baseImgYFromTop = b.getOriginBaselineYpx() * SC;
-            if (b.getAlign() == EditBox.Align.LEFT) {
-                leftAlignPt = b.getOriginLeftPx() * SC;
+            switch (b.getAlign()) {
+                case LEFT:
+                    leftAlignPt = b.getOriginLeftPx() * SC;
+                    break;
+                case CENTER:
+                    // Center the replacement around the original text's true midpoint, not the
+                    // padded box center. This keeps shorter/longer replacements visually centered
+                    // at exactly the same column position as the original.
+                    leftAlignPt = b.getOriginCenterXpx() * SC - textWidthPt / 2.0;
+                    break;
+                case RIGHT:
+                    leftAlignPt = b.getOriginRightPx() * SC - textWidthPt;
+                    break;
+                default:
+                    break;
             }
         }
 
